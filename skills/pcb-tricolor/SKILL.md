@@ -2,9 +2,9 @@
 name: pcb-tricolor
 description: 把一张彩色插画/票券/图案做成装饰 PCB 挂件或卡片（沉金+黑阻焊+白丝印）。流程：AI 看图写配色方案 → 豆包/火山方舟 Seedream 重绘成只含金RGB(199,141,70)/白/黑三种 100% 纯色的参考图 → 本地强制三色量化与验收 → 生成板框、真实 NPTH 挂孔、双面铜/阻焊开窗/丝印几何与 checks.json → 嘉立创EDA专业版脚本（手动导入或经 Run API Gateway 自动送入）→ Gerber 直出与独立回读。用户提到"PCB 挂件/钥匙扣/装饰板/金色PCB/把图做成PCB/三色图/豆包生图做PCB"时使用。
 license: MIT
-compatibility: 需要 Python 3.10+ 与 `pip install pcb-tricolor-forge`（命令 pcbforge）；生图走火山方舟需 ARK_API_KEY；自动送 EDA 需嘉立创EDA专业版 + Run API Gateway 扩展。
+compatibility: 需要 Python 3.10+ 与 `pip install pcb-tricolor-forge`（命令 pcbforge）；生图走火山方舟需 ARK_API_KEY；自动送 EDA 需嘉立创EDA专业版 + Run API Gateway 扩展 + 官方 easyeda-api-skill（https://github.com/easyeda/easyeda-api-skill，本项目只引用不打包，详见 references/eda-gateway.md）。
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
   workflow: "plan → generate → select → quantize → board → eda"
 ---
 
@@ -42,9 +42,13 @@ metadata:
    - `passed_geometry_checks` 必须为 true；`soft_failures` 逐条告诉用户含义，不要隐瞒。
    - 孔位默认（`--hole-d` 不给 x/y）在顶部居中，可能压到图案，给用户看预览确认。
    ⏸ 给用户看 `preview.png`。
-8. **进 EDA**（二选一，先征得同意）：
-   - 手动：嘉立创EDA专业版 → 新建**空白** PCB → 高级 → 运行脚本 → 导入 `create_in_eda.js` → 运行一次。
-   - 自动：用户在 EDA 扩展管理器装 **Run API Gateway** 并勾「允许外部交互」，打开空白 PCB 图页 → `pcbforge eda push --script work/board/create_in_eda.bridge.js`（或 MCP `pcb_eda_push`）。连不上就让用户点顶部 API Gateway → Reconnect。
+8. **进 EDA**（先征得同意）。**前置条件缺一不可，先把这份文档甩给用户**：`skills/pcb-tricolor/references/eda-gateway.md`
+   - **① 下载官方 skill**（必需）：<https://github.com/easyeda/easyeda-api-skill> —— `python tools/get_easyeda_skill.py` 或 `git clone`。它提供 `scripts/bridge-server.mjs`（Node 桥）与 EDA Pro API 全套参考。本项目**不打包、不改**它。
+   - **② 装扩展**：嘉立创EDA专业版 → **高级 → 扩展管理器** → 搜 **Run API Gateway** → 安装 → 打开其**配置**勾上 **「允许外部交互」** 与 **「显示在顶部菜单」**（后者不勾，顶部菜单栏不会出现 `API Gateway`）。
+   - **③ 每次连接都要手动点**：扩展不会自动回连。顶部菜单栏 → **API Gateway → 重新连接（Reconnect）**。
+   - **④ 打开一个空白 PCB 图页**（工程开着但停在首页/原理图不算；探针要求 `documentType == 3` 且图元全空）。
+   - 然后：`pcbforge eda push --script work/board/create_in_eda.bridge.js`（或 MCP `pcb_eda_push`）。
+   - 手动兜底：**高级 → 运行脚本** → 导入 `create_in_eda.js` → 运行一次（不需要 Node/桥）。
    完成后让用户：3D 预览翻面看背面方向 → 「导入更新」→ 阻焊/丝印颜色、沉金设好 → DRC → 保存 → 从 EDA 导出原生 Gerber。
 9. **汇报验证等级**（`checks.json → validation_stage`），措辞按级别：1 本地几何 / 2 脚本模拟（`node tools/mock_eda.mjs <js> <geometry.json>`）/ 3 实机 EDA 生成并保存 / 4 Gerber 解析 / 5 板厂 DFM。**没有 3~5 级证据不许说"能下单"**；沉金 20% 只是核算口径，不代表板厂当期优惠。
 
@@ -61,4 +65,5 @@ metadata:
 - [references/prompt-guide.md](references/prompt-guide.md)：配色方案写法与常见失败
 - [references/ark-api.md](references/ark-api.md)：方舟模型、价格、参数（2026-11 核对）
 - [references/doubao-web-risk.md](references/doubao-web-risk.md)：豆包网页自动化的条款与水印调研
+- [references/eda-gateway.md](references/eda-gateway.md)：**接 EDA 前必读**。下载官方 [easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill)、装 Run API Gateway 并勾「允许外部交互」「显示在顶部菜单」、每次点「重新连接」，以及探针/端口/故障对照表
 - [references/prior-art.md](references/prior-art.md)：同类项目、许可证、嘉立创工艺规则

@@ -10,6 +10,13 @@
 
 numpy（BSD-3）· Pillow（MIT-CMU）· websockets（BSD-3，可选）· mcp Python SDK（MIT，可选）· playwright（Apache-2.0，可选）
 
+## 只引用、不打包的外部 Skill
+
+| 组件 | 链接 | 许可 | 本项目如何使用 |
+|---|---|---|---|
+| **easyeda-api-skill**（官方） | https://github.com/easyeda/easyeda-api-skill | 仓库根目录**无 LICENSE 文件**（GitHub API 2026-12-01 返回 `license: null`），仅 `SKILL.md` frontmatter 写 `license: MIT` | **不复制任何代码**。由用户自行下载（`tools/get_easyeda_skill.py`），提供 `scripts/bridge-server.mjs` Node 桥与 EDA Pro API 参考。详见 `skills/pcb-tricolor/references/eda-gateway.md` |
+| **Run API Gateway 扩展**（官方） | https://github.com/easyeda/eext-run-api-gateway | Apache-2.0 | 用户在 EDA 内安装；本项目按公开协议独立实现 `src/pcbforge/bridge.py`，未复制其代码 |
+
 ## 协议兼容，但未复制代码
 
 - **Run API Gateway 扩展**（easyeda/eext-run-api-gateway，Apache-2.0）：`src/pcbforge/bridge.py` 按其公开的 WebSocket 消息格式

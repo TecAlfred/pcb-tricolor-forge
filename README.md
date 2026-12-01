@@ -138,8 +138,13 @@ Skill 会在每一步停下来让你确认：配色方案、费用、候选图�
 
 ## 嘉立创EDA 接入
 
-- 手动：EDA 专业版 → 新建**空白** PCB → 高级 → 运行脚本 → 导入 → 运行一次（不要连点）。
-- 自动：在 EDA 扩展管理器安装 [Run API Gateway](https://jlcext.com/item/oshwhub-official/run-api-gateway)，勾选「允许外部交互」。`pcbforge eda status` 检查连接；连不上就点顶部 API Gateway → Reconnect。
+- **手动**：EDA 专业版 → 新建**空白** PCB → 高级 → 运行脚本 → 导入 → 运行一次（不要连点）。不需要 Node/桥。
+- **自动**（四条缺一不可，逐步照做见 [`skills/pcb-tricolor/references/eda-gateway.md`](skills/pcb-tricolor/references/eda-gateway.md)）：
+  1. 下载官方 skill **<https://github.com/easyeda/easyeda-api-skill>**（`python tools/get_easyeda_skill.py`，或用 `git clone`）——它提供 `scripts/bridge-server.mjs`。本项目**只引用、不打包**。
+  2. EDA 专业版 → **高级 → 扩展管理器** → 装 **Run API Gateway**（[商店](https://jlcext.com/item/oshwhub-official/run-api-gateway)）。
+  3. 打开该扩展的**配置**，勾上 **「允许外部交互」** 和 **「显示在顶部菜单」**。
+  4. 顶部菜单栏 → **API Gateway → 重新连接（Reconnect）**（扩展不会自动回连），并打开一个**空白 PCB 图页**。
+- `pcbforge eda status` 要看到 `edaConnected: true` 才能推；连不上按上面的对照表排查。
 - 脚本会先确认当前是 PCB 图页且 13 类图元全空，否则直接停止，不会覆盖已有设计。
 - 跑完后：3D 预览翻面检查背面 → 导入更新 → 设阻焊/丝印颜色和沉金 → DRC → 保存。
 
