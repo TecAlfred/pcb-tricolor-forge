@@ -49,7 +49,13 @@ metadata:
    - **④ 打开一个空白 PCB 图页**（工程开着但停在首页/原理图不算；探针要求 `documentType == 3` 且图元全空）。
    - 然后：`pcbforge eda push --script work/board/create_in_eda.bridge.js`（或 MCP `pcb_eda_push`）。
    - 手动兜底：**高级 → 运行脚本** → 导入 `create_in_eda.js` → 运行一次（不需要 Node/桥）。
-   完成后让用户：3D 预览翻面看背面方向 → 「导入更新」→ 阻焊/丝印颜色、沉金设好 → DRC → 保存 → 从 EDA 导出原生 Gerber。
+    - **双面方向自检**（推完就跑）：`python tools/verify_back_mirror.py --geometry work/board/geometry.json --hint`。
+     判据是"底层图元中心 == 顶层图元的板轴镜像"，中位距离应为 **0.0000 mm**；exit 0 说明从背面看图案是正的。
+     本工具**生成时已把背面按板轴镜像存储**（`horizonMirror=false` + 坐标 x→板宽−x），正常情况下**不需要再手工镜像**。
+   - **如果自检判不过**（例如手工导入到已有设计、或用了别的工具生成），在 EDA 里修：
+     图层页**隐藏「顶层」与「其他」** → 全选 → 变换/右键 → **镜像** → 保存。
+     ⚠ 必须先隐藏顶层，否则会把正面一起镜像掉。修完再跑一次自检确认。
+   - 完成后让用户：3D 预览翻面看背面方向 → 「导入更新」→ 阻焊/丝印颜色、沉金设好 → DRC → 保存 → 从 EDA 导出原生 Gerber。
 9. **汇报验证等级**（`checks.json → validation_stage`），措辞按级别：1 本地几何 / 2 脚本模拟（`node tools/mock_eda.mjs <js> <geometry.json>`）/ 3 实机 EDA 生成并保存 / 4 Gerber 解析 / 5 板厂 DFM。**没有 3~5 级证据不许说"能下单"**；沉金 20% 只是核算口径，不代表板厂当期优惠。
 
 ## 不要做
