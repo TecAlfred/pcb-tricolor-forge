@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "pcbforge": {
+      "command": "pcbforge-mcp",
+      "env": {
+        "ARK_API_KEY": "<your key>"
+      }
+    }
+  }
+}

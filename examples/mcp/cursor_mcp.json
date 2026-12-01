@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "pcbforge": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/YOUR_GITHUB_USERNAME/pcb-tricolor-forge",
+        "pcbforge-mcp"
+      ],
+      "env": {
+        "ARK_API_KEY": "<your key>"
+      }
+    }
+  }
+}

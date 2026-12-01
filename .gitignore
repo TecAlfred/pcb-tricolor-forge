@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.env
+*.env
+work/
+out/
+.DS_Store
+Thumbs.db
+
+# 不进 git 的二进制：OCR 语言包用 tools/fetch_tessdata.py 下载，示例图用 examples/make_sample.py 生成
+tools/tessdata/*.traineddata
+examples/sample_art.png
+

@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcb-tricolor-forge"
+version = "2.1.0"
+description = "彩图 → 豆包/Seedream 三色(金/白/黑)参考图 → 严格三色 → 装饰 PCB 几何、嘉立创EDA 脚本与 Gerber。Skill + MCP。"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "ZICHENG LUO" }]
+keywords = ["pcb", "pcb-art", "easyeda", "jlcpcb", "seedream", "doubao", "mcp", "agent-skill", "enig"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
+dependencies = ["numpy>=1.24", "Pillow>=10.0"]
+
+[project.optional-dependencies]
+eda = ["websockets>=13.1"]
+mcp = ["mcp>=1.2", "websockets>=13.1"]
+browser = ["playwright>=1.45"]
+dev = ["pytest>=8"]
+all = ["mcp>=1.2", "websockets>=13.1", "playwright>=1.45"]
+
+[project.scripts]
+pcbforge = "pcbforge.cli:main"
+pcbforge-mcp = "pcbforge.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/YOUR_GITHUB_USERNAME/pcb-tricolor-forge"
+Issues = "https://github.com/YOUR_GITHUB_USERNAME/pcb-tricolor-forge/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

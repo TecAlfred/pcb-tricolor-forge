@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: pip install -e ".[mcp,dev]"
+      - name: Offline tests (no API key / EDA / network)
+        run: |
+          python examples/make_sample.py
+          python tests/test_core.py
+          python tests/test_text.py
+          python tests/test_adversarial.py
+      - name: CLI smoke + level-2 mock
+        shell: bash
+        run: |
+          pcbforge --help
+          pcbforge prompt --in examples/sample_art.png
+          pcbforge gen --in examples/sample_art.png --out ci/work --dry-run
+          pcbforge quant --in examples/sample_art.png --out ci/tri --width 60 --bg-color F0BC81 --bg-class black
+          pcbforge board --in ci/tri/tricolor.png --out ci/board --width 60 --hole-d 2 --hole-x 30 --hole-y 4
+          node tools/mock_eda.mjs ci/board/create_in_eda.js ci/board/geometry.json
+          node tools/mock_eda.mjs ci/board/create_in_eda.bridge.js ci/board/geometry.json
+      - name: MCP server imports
+        run: python -c "from pcbforge.mcp_server import mcp; print('ok')"

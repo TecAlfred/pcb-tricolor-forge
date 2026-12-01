@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.YOUR_GITHUB_USERNAME/pcb-tricolor-forge",
+  "description": "Color art -> Seedream 3-color reference -> decorative PCB geometry, EasyEDA Pro script and Gerber.",
+  "version": "2.1.0",
+  "repository": {
+    "url": "https://github.com/YOUR_GITHUB_USERNAME/pcb-tricolor-forge",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "pcb-tricolor-forge",
+      "version": "2.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "ARK_API_KEY",
+          "description": "Volcengine Ark API key (only needed for provider=ark)",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
