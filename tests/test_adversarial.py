@@ -149,6 +149,25 @@ def test_hole_y_is_measured_from_top_edge():
         assert names["hole_wall"]["ok"], names["hole_wall"]
 
 
+def test_all_layers_in_fourth_quadrant():
+    """双面板必须整块落在第四象限（x≥0, y≤0）。镜像绕原点会让底层跑到二/三象限并与正面错位——
+    这是用户在 EDA 里实测踩过的坑。"""
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        tri = t / "tri.png"
+        save_palette_png(_labels(shape=(200, 400), fill=BLACK), tri)
+        r = geometry.build_board(tri, t / "b", 40.0, back="same", gold_limit=1.0)
+        checks = {c["name"]: c for c in r["checks"]["checks"]}
+        q = checks["quadrant_fourth"]
+        assert q["ok"] is True, q["detail"]
+        assert q["kind"] == "independent"
+        for key, v in q["value"].items():
+            if not v:
+                continue
+            x0, y0, x1, y1 = v
+            assert x0 >= 0 and y1 <= 0, f"{key} 不在第四象限: {(x0, y0, x1, y1)}"
+
+
 def test_kinds_are_marked():
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)

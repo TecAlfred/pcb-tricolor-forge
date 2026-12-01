@@ -350,6 +350,24 @@ def build_board(tricolor: str | Path, outdir: str | Path, width_mm: float,
         f"沉金比例（双面露铜 / 双面板材）{ratio:.2%}；核算阈值 {P['gold_limit']:.0%}。"
         "这是硬性门槛：超过就不该按免费沉金核算。阈值只是核算口径，不代表板厂当期优惠条件",
         value=round(ratio, 6))
+    # 所有层必须落在**第四象限**（x ≥ 0，y ≤ 0）：背面镜像要绕板轴 x→板宽−x，
+    # 一旦绕原点镜像就会跑到二/三象限、而且背面会与正面错位。
+    quad = {}
+    for key in ("copperFront", "front", "silkFront", "copperBack", "back", "silkBack"):
+        xs, ys = [], []
+        for src in layers.get(key) or []:
+            for ring in ([src] if not isinstance(src[0], list) else src):
+                nums_ = [v for v in ring if not isinstance(v, str)]
+                xs += nums_[0::2]
+                ys += nums_[1::2]
+        quad[key] = ((round(min(xs), 3), round(min(ys), 3), round(max(xs), 3), round(max(ys), 3))
+                     if xs else None)
+    bad_q = [k for k, v in quad.items() if v and (v[0] < -1e-6 or v[3] > 1e-6)]
+    chk("quadrant_fourth", not bad_q,
+        f"所有层都在第四象限（x≥0, y≤0）：{'是' if not bad_q else '否 —— ' + str(bad_q)}。"
+        "背面镜像必须绕板轴（x→板宽−x），绕原点会让底层跑到二/三象限并与正面错位",
+        kind="independent", value={k: (list(v) if v else None) for k, v in quad.items()})
+
     for face_key in ("front", "back"):
         nsrc = len(layers[face_key])
         chk(f"{face_key}:opening_count", nsrc <= 2 * P["silk_budget"],
