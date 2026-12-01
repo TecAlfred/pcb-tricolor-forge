@@ -1,0 +1,28 @@
+# 第三方组件与参考
+
+## 随仓库分发
+
+| 组件 | 位置 | 许可 | 来源 |
+|---|---|---|---|
+| Tesseract 语言包 `chi_sim` / `eng`（tessdata_fast）与 `configs/` | `tools/tessdata/` | Apache-2.0 | https://github.com/tesseract-ocr/tessdata_fast |
+
+## 运行时依赖（不随仓库分发，pip 安装）
+
+numpy（BSD-3）· Pillow（MIT-CMU）· websockets（BSD-3，可选）· mcp Python SDK（MIT，可选）· playwright（Apache-2.0，可选）
+
+## 协议兼容，但未复制代码
+
+- **Run API Gateway 扩展**（easyeda/eext-run-api-gateway，Apache-2.0）：`src/pcbforge/bridge.py` 按其公开的 WebSocket 消息格式
+  （handshake / register / ping / execute / result）独立实现服务端，未复制官方 `bridge-server.mjs`
+  （官方 easyeda-api-skill 仓库在 2026-11 未提供 LICENSE 文件）。
+- **嘉立创EDA 专业版 API**：脚本只调用公开文档中的 `pcb_PrimitiveImage.create` 等接口。
+
+## 只参考思路、未复制代码
+
+- gerbolyze（AGPL-3.0）、svg2shenzhen（GPL-3.0）、potrace（GPL）：为保持 MIT，本项目不链接、不打包它们，矢量化为自写的像素裂缝边追踪。
+- pcb-art-keychain skill（xxhhwtxx/pcb-art-keychain-skill，未声明许可证）：本项目早期版本曾依赖其 `build_pcb_art.py`；2.0 起几何构建完全重写，不包含其任何代码。
+- duckythescientist/pcb_art_helper gist（未声明许可证）：Lab 空间分色思路。
+
+## 商标
+
+"嘉立创""EasyEDA""豆包""火山方舟""Seedream"等为各自权利人所有。本项目为非官方工具。
