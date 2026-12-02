@@ -146,9 +146,10 @@ Skill 会在每一步停下来让你确认：配色方案、费用、候选图�
   4. 顶部菜单栏 → **API Gateway → 重新连接（Reconnect）**（扩展不会自动回连），并打开一个**空白 PCB 图页**。
 - `pcbforge eda status` 要看到 `edaConnected: true` 才能推；连不上按上面的对照表排查。
 - 脚本会先确认当前是 PCB 图页且 13 类图元全空，否则直接停止，不会覆盖已有设计。
-- **画布里底层看着是反的 = 正确**：顶层正着画、底层按板轴镜像画，成品两面看才是正字（官方 `format/pcb/attr.md` 明确「底层文字要把 mirror 调成 1」）。判断对错只看 **3D 预览的「底面」视图**，别在 2D 画布里手工全选镜像——那会把正确的板子改坏。
-- **双面方向自检**：`python tools/verify_back_mirror.py --geometry work/board/geometry.json`，应报 `EDA 实际: pre_mirrored`。
-- **所有层必须落在第四象限**（x ≥ 0、y ≤ 0）。背面只能绕**板轴**镜像（x→板宽−x），绕原点会让底层跑到二/三象限并与正面错位；`checks.json → quadrant_fourth` 会逐层核验。
+- **画布里底层看着是反的**：这是几何预镜像的结果，但**这不代表 EDA 里就完成了**——双面板还需要下面那步人工镜像。
+- **双面板必做的一步（交付时原话告诉用户）**：在嘉立创EDA 的图层页面**隐藏「顶层」与「其他」→ 全选 PCB → 选择「镜像」**，才能产出正常图案的双面 PCB。漏了这步，用户做出来的背面是反的。
+- `tools/verify_back_mirror.py` 只校验几何数据是否符合声明，**不能替代**上面的人工镜像步骤和 3D 预览确认。
+- **单面板**：用户只给一张图时，先问「只做单面可以吗？」——单面更便宜、也没有背面错位风险。单面用 `--back none`。
 - 跑完后：3D 预览翻面检查背面 → 导入更新 → 设阻焊/丝印颜色和沉金 → DRC → 保存。
 
 ## 已知限制（请先读）
@@ -181,7 +182,10 @@ pcb-tricolor-forge/
 
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。第三方组件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+AGPL-3.0-or-later，见 [LICENSE](LICENSE)。第三方组件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+> 这意味着：你可以自由使用、修改、分发，但**分发时（含通过网络提供服务）必须以 AGPL 开源你的修改**。
+> 如果你想把它嵌进闭源产品，需要另行取得商业授权。
 使用豆包/火山方舟服务须遵守其用户协议；生成图片的版权与可商用性请自行核对原图授权与服务条款。
 
 <!-- mcp-name: io.github.YOUR_GITHUB_USERNAME/pcb-tricolor-forge -->

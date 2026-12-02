@@ -26,7 +26,8 @@ numpy（BSD-3）· Pillow（MIT-CMU）· websockets（BSD-3，可选）· mcp Py
 
 ## 只参考思路、未复制代码
 
-- gerbolyze（AGPL-3.0）、svg2shenzhen（GPL-3.0）、potrace（GPL）：为保持 MIT，本项目不链接、不打包它们，矢量化为自写的像素裂缝边追踪。
+- gerbolyze（AGPL-3.0）、svg2shenzhen（GPL-3.0）、potrace（GPL）：本项目**不链接、不打包**它们，矢量化为自写的像素裂缝边追踪。
+  （本项目自身采用 AGPL-3.0-or-later，与这些协议兼容；不打包是为了让安装体积与依赖更干净，不是为了规避协议。）
 - pcb-art-keychain skill（xxhhwtxx/pcb-art-keychain-skill，未声明许可证）：本项目早期版本曾依赖其 `build_pcb_art.py`；2.0 起几何构建完全重写，不包含其任何代码。
 - duckythescientist/pcb_art_helper gist（未声明许可证）：Lab 空间分色思路。
 

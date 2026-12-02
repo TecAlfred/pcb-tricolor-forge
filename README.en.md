@@ -55,4 +55,4 @@ Claude Code: `claude mcp add pcbforge -e ARK_API_KEY=... -- pcbforge-mcp`
 "ready to order" without levels 3–5.
 
 Not yet verified against real services: live Ark calls, the browser mode, `eda push` on a real EDA instance,
-and the NPTH pad call. See the Chinese README for details. MIT licensed.
+and the NPTH pad call. See the Chinese README for details. AGPL-3.0-or-later licensed.
