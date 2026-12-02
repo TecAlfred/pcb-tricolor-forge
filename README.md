@@ -6,6 +6,21 @@ AI 先用豆包/火山方舟 Seedream 把图重绘成只含三种纯色的参考
 
 > 非嘉立创 / 字节跳动官方项目。
 
+## 成品示例（可直接下单）
+
+三块做出来的实物效果。**需要哪个下哪个**，把 zip 直接拖进[「嘉立创下单助手」](https://www.jlc.com/)即可。
+
+| 示例 | 成品 | 文件 | 尺寸 | 阻焊 | 表面处理 |
+|---|---|---|---|---|---|
+| 梁票 · Deepseek token 银行 | <img src="examples/showcase/liangpiao.png" width="220"> | [`liangpiao.zip`](examples/pcb/liangpiao.zip) | 80 × 40 mm | 蓝 | 沉金 ENIG |
+| ZCODE Token Card | <img src="examples/showcase/zcode-token-card.png" width="220"> | [`zcode-token-card.zip`](examples/pcb/zcode-token-card.zip) | 100 × 49.55 mm | 蓝 | 沉金 |
+| 鲸圆券 · Deepseek token 银行 | <img src="examples/showcase/jingyuanquan.png" width="220"> | [`jingyuanquan.zip`](examples/pcb/jingyuanquan.zip) | 100 × 49.37 mm | 蓝 | 沉金 ENIG |
+
+> **⚠ 下单时记得自己选两项**：**阻焊颜色**（示例是蓝色）和**焊盘工艺/表面处理**（示例是沉金 ENIG）。
+> Gerber 只描述图形，不带这两个参数，选错成品颜色就不对。
+>
+> 更多说明见 [examples/showcase/README.md](examples/showcase/README.md)。
+
 ```
 原图 ─► AI 看图写配色方案 ─► Seedream 三色重绘（多张候选自动打分）
      ─► 本地强制三色 + 验收 ─► 板框 / NPTH 挂孔 / 双面铜 / 开窗 / 丝印 + checks.json
