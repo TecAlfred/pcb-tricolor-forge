@@ -168,6 +168,30 @@ def test_all_layers_in_fourth_quadrant():
             assert x0 >= 0 and y1 <= 0, f"{key} 不在第四象限: {(x0, y0, x1, y1)}"
 
 
+def test_no_image_exceeds_width_limit():
+    """每个 IMAGE 的横向跨度必须 ≤ max_image_width_mm。
+    起因：嘉立创EDA 里横向跨度过大的 IMAGE 会翻到负 x、盖住整板（实测 66.7mm 的块飞出到 -55mm）。
+    """
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        # 一整条横贯的色块（会被切成多段）
+        lab = np.full((200, 600), 2, np.uint8)
+        lab[80:120, :] = 0
+        tri = t / "tri.png"
+        save_palette_png(lab, tri)
+        r = geometry.build_board(tri, t / "b", 60.0, back="same", gold_limit=1.0)
+        checks = {c["name"]: c for c in r["checks"]["checks"]}
+        w = checks["image_width_limit"]
+        assert w["ok"] is True, w["detail"]
+        assert w["kind"] == "independent"
+        # 关掉切分时应当会失败（证明这个检查真的能拦住）
+        r2 = geometry.build_board(tri, t / "b2", 60.0, back="same", gold_limit=1.0,
+                                  max_image_width_mm=0)
+        checks2 = {c["name"]: c for c in r2["checks"]["checks"]}
+        assert checks2["image_width_limit"]["ok"] is False, checks2["image_width_limit"]["detail"]
+        assert checks2["image_width_limit"]["value"]["over"] > 0
+
+
 def test_kinds_are_marked():
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)

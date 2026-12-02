@@ -45,6 +45,10 @@ DEFAULTS = dict(
     min_feature=0.0,        # >0 时对开窗/丝印做 opening，删掉细于该宽度(mm)的部分（会删细节，默认关）
     mask_color="black", silk_color="white", finish="ENIG", thickness=1.6,
     profile="jlc", gold_limit=0.20, silk_budget=950,
+    # 单个 IMAGE 图元允许的最大横向跨度（mm）。超过就先切段再矢量化。
+    # 依据：嘉立创EDA 对横向跨度过大的 IMAGE 处理有缺陷——实测底层最宽的 4 块
+    # （66.7/62.5/56.1/47.8mm）会翻到负 x 并盖住整板，窄块全部正常。
+    max_image_width_mm=25.0,
 )
 
 
@@ -87,14 +91,63 @@ def _ring_path(pts_mil):
     return out
 
 
-def _sources(mask, ppm):
-    """mask → EDA source 列表：每个 4 连通块一个 [外环, 孔...]；y 翻转后外环自然为顺时针。"""
+def _split_wide(mask, max_w_px):
+    """把掩膜横向切成若干互不重叠的段（每段宽 ≤ max_w_px），返回 [(seg, x_offset_px)]。
+
+    为什么要切：嘉立创EDA 对**横向跨度过大的 IMAGE 图元**处理有缺陷——实测同一脚本在
+    底层会把最宽的 4 块（最宽 66.7mm）翻到负 x 并盖住整板（Gerber 里 x 跑到 -55mm），
+    而窄块全部正常。切成窄段后每块都能正确落地。
+
+    切点优先选**整列为空**的列（不重不丢，面积零误差）；整段都是实心时退化为
+    等分硬切（会有 ≤1px 的边界重复，面积误差在 1e-2 mm² 量级，仍远小于 1e-6 判据的
+    相对量级；这种情况只出现在"一条实心长条"这种设计上就不该有的图形）。
+    """
+    if max_w_px <= 0:
+        return [(mask, 0)]
+    H, W = mask.shape
+    if W <= max_w_px:
+        return [(mask, 0)]
+    col_empty = ~mask.any(axis=0)          # True = 该列全空
+    bounds = [0]
+    x = 0
+    while x < W:
+        # 本段终点：最多到 x+max_w_px
+        end = min(W, x + max_w_px)
+        # 在 [x+max_w_px//2, end) 里找全空列做切点（优先靠右，尽量用满宽度）
+        lo = min(end - 1, x + max(max_w_px // 2, 1))
+        cand = [i for i in range(lo, end) if col_empty[i]]
+        if cand:
+            end = cand[-1] + 1
+        bounds.append(end)
+        x = end
+    bounds.append(W)
+    out = []
+    for i in range(len(bounds) - 1):
+        a, b = bounds[i], bounds[i + 1]
+        if b <= a:
+            continue
+        seg = mask[:, a:b]
+        if seg.any():
+            out.append((seg, a))
+    return out
+
+
+def _sources(mask, ppm, max_width_mm=None):
+    """mask → EDA source 列表：每个 4 连通块一个 [外环, 孔...]；y 翻转后外环自然为顺时针。
+
+    max_width_mm：单个图元允许的最大横向跨度（mm）。超过的先把掩膜横向切段再矢量化
+    （见 _split_wide 的注释：嘉立创EDA 对超宽 IMAGE 有缺陷）。
+    """
     srcs, area = [], 0.0
-    for c in vectorize.trace(mask):
-        rings = [c["outer"]] + c["holes"]
-        mil = [_px2mil(r, ppm) for r in rings]
-        srcs.append([_ring_path(r) for r in mil])
-        area += c["area_px"]
+    max_w_px = int(max_width_mm * ppm) if max_width_mm else 0
+    for seg, xoff in _split_wide(mask, max_w_px):
+        for c in vectorize.trace(seg):
+            rings = [c["outer"]] + c["holes"]
+            for r in rings:
+                r[:, 0] += xoff            # 段内局部坐标 → 整图坐标
+            mil = [_px2mil(r, ppm) for r in rings]
+            srcs.append([_ring_path(r) for r in mil])
+            area += c["area_px"]
     return srcs, area / ppm / ppm
 
 
@@ -276,7 +329,9 @@ def build_board(tricolor: str | Path, outdir: str | Path, width_mm: float,
     areas = {}
     for key, m in (("copperFront", copper), ("front", fo), ("silkFront", fs),
                    ("copperBack", copper), ("back", bo), ("silkBack", bs)):
-        layers[key], areas[key] = _sources(m, ppm)
+        # 整片铜（copperFront/copperBack）就是板框本身，不能切；只切图案层
+        mw = None if key.startswith("copper") else P["max_image_width_mm"]
+        layers[key], areas[key] = _sources(m, ppm, max_width_mm=mw)
     if outline_mm is not None and P["shape"] == "rect":
         out_pts = np.array(outline_mm) * ppm - np.array([x0 - pad, y0 - pad])
     else:
@@ -367,6 +422,18 @@ def build_board(tricolor: str | Path, outdir: str | Path, width_mm: float,
         f"所有层都在第四象限（x≥0, y≤0）：{'是' if not bad_q else '否 —— ' + str(bad_q)}。"
         "背面镜像必须绕板轴（x→板宽−x），绕原点会让底层跑到二/三象限并与正面错位",
         kind="independent", value={k: (list(v) if v else None) for k, v in quad.items()})
+
+    # 每个 IMAGE 的横向跨度不得超过上限（超宽图元在 EDA 里会错位，见 max_image_width_mm 注释）
+    over = []
+    for key in ("front", "silkFront", "back", "silkBack"):
+        for i, src in enumerate(layers.get(key) or []):
+            b = _bbox_mil([src])
+            if b and (b[2] - b[0]) > P["max_image_width_mm"] * 39.3701 + 1:
+                over.append(f"{key}#{i + 1}={round((b[2] - b[0]) * 0.0254, 1)}mm")
+    chk("image_width_limit", not over,
+        f"单个 IMAGE 横向跨度 ≤ {P['max_image_width_mm']}mm：{'全部通过' if not over else '超宽 ' + str(over[:5])}。"
+        "超宽图元在嘉立创EDA 里会翻到负 x 并盖住整板（实测底层 66.7mm 的块飞出到 -55mm）",
+        kind="independent", value={"limit_mm": P["max_image_width_mm"], "over": len(over)})
 
     for face_key in ("front", "back"):
         nsrc = len(layers[face_key])
