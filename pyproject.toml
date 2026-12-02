@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pcb-tricolor-forge"
-version = "2.1.1"
+version = "2.1.2"
 description = "彩图 → 豆包/Seedream 三色(金/白/黑)参考图 → 严格三色 → 装饰 PCB 几何、嘉立创EDA 脚本与 Gerber。Skill + MCP。"
 readme = "README.md"
 requires-python = ">=3.10"

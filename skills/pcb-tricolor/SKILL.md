@@ -4,7 +4,7 @@ description: 把一张彩色插画/票券/图案做成装饰 PCB 挂件或卡片
 license: AGPL-3.0-or-later
 compatibility: 需要 Python 3.10+ 与 `pip install pcb-tricolor-forge`（命令 pcbforge）；生图走火山方舟需 ARK_API_KEY；自动送 EDA 需嘉立创EDA专业版 + Run API Gateway 扩展 + 官方 easyeda-api-skill（https://github.com/easyeda/easyeda-api-skill，本项目只引用不打包，详见 references/eda-gateway.md）。
 metadata:
-  version: "2.1.1"
+  version: "2.1.2"
   workflow: "plan → generate → select → quantize → board → eda"
 ---
 
@@ -30,7 +30,9 @@ metadata:
    - 单面时用 `--back none`，并在最后告诉用户"背面是空白阻焊"。
    - **双面的收尾提醒（必做）**：图案在 PCB 双面时，**在嘉立创EDA 里需要：图层页面隐藏「顶层」与「其他」→ 全选 PCB → 选择「镜像」**，才能产出正常图案的双面 PCB。
      这句话要在**交付时原样告诉用户**，不要只写在文档里——漏了这一步，用户做出来的背面是反的。
-2. **问清物理参数**（已给出的不重复问）：成品宽度 mm、矩形卡片还是按外形切（`--shape rect|silhouette`）、要不要挂孔及孔径、背面（同图/空白/另一张图）、阻焊颜色（默认黑）。
+2. **问清物理参数**（已给出的不重复问）：成品宽度 mm、矩形卡片还是按外形切（`--shape rect|silhouette`）、背面（同图/空白/另一张图）、阻焊颜色（默认黑）。
+   - **挂孔默认不做**：AI 不要自动设计挂绳孔位。除非用户明确要求"帮我打孔"，否则一律 `--hole-d` 留空。
+     挂孔位置由用户自己在 EDA 里放（见第 11 步的提醒），这样孔位不会压到图案。
 3. **看图写配色方案**：`pcbforge plan --out work/plan.json`，打开原图，把每个主要元素写成 `{"element": "...", "to": "..."}`。规则：
    - 深色高饱和大色块（蓝/紫/绿头发、衣服）→ "金色描边加黑色填充"，不要直接写"黑"；
    - 皮肤/脸 → 白填充+黑五官线，或黑填充+白轮廓，全图统一；
@@ -45,7 +47,7 @@ metadata:
    ⏸ 给用户看 `work/gen/candidates.png`，`selection.json` 里有 `flags`（构图被改、比例偏、像水印、金色过多）。不满意就改方案重出，不要硬往下走。
 6. **量化 + 验收**：`pcbforge quant --in work/gen/best.png --out work/tri --width <mm>`。必须 `exactly_three_palette_colors` 通过。看 `thin_features:*`：>2% 说明有成片细线低于嘉立创下限（丝印 0.15 mm、铜 0.10 mm），优先回到第 5 步让模型加粗或把板做大。⏸ 给用户看 `work/tri/compare.png`。
 7. **（可选）文字**：AI 画出来的字常有笔画粘连、字腔填平，这是不可逆的。需要时：`pcbforge ocr --orig art.png --gen work/tri/tricolor.png --out work/text.json --mm-per-px <mm/px>` → **逐条人工核对**（形近字、字体），把 `confirmed` 改为 `true` → `pcbforge typeset --base work/tri/tricolor.png --spec work/text.json --out work/ts --mm-per-px <mm/px>`。字体尽量用原图同类字体（衬线就别用黑体）。默认不做。
-8. **建板**：`pcbforge board --in work/tri/tricolor.png --out work/board --width <mm> [--shape silhouette] [--hole-d 2 --hole-x X --hole-y Y] [--back auto|same|none|<背面图>]`（`--hole-y` 是**距上边缘**的距离，别按 CAD 习惯填下边缘）。产物：`geometry.json`、`checks.json`、`preview.png`（左正面，右为翻过来看的背面）、`create_in_eda.js`、`create_in_eda.bridge.js`、`gerber/`。
+8. **建板**：`pcbforge board --in work/tri/tricolor.png --out work/board --width <mm> [--shape silhouette] [--back auto|same|none|<背面图>] [--corner-radius 3.18]`（`--hole-y` 是**距上边缘**的距离，别按 CAD 习惯填下边缘）。**默认不打孔**：不要传 `--hole-d`，挂孔由用户自己在 EDA 里放。板边默认圆角 R3.18mm。产物：`geometry.json`、`checks.json`、`preview.png`（左正面，右为翻过来看的背面）、`create_in_eda.js`、`create_in_eda.bridge.js`、`gerber/`。
    - `passed_geometry_checks` 必须为 true；`soft_failures` 逐条告诉用户含义，不要隐瞒。
    - 孔位默认（`--hole-d` 不给 x/y）在顶部居中，可能压到图案，给用户看预览确认。
    ⏸ 给用户看 `preview.png`。
@@ -65,9 +67,12 @@ metadata:
      **绕原点镜像会让底层跑到二/三象限、并与正面错位**。`checks.json → quadrant_fourth` 会逐层核这条。
    - 完成后让用户：3D 预览翻面看背面方向 → 「导入更新」→ 阻焊/丝印颜色、沉金设好 → DRC → 保存 → 从 EDA 导出原生 Gerber。
 10. **汇报验证等级**（`checks.json → validation_stage`），措辞按级别：1 本地几何 / 2 脚本模拟（`node tools/mock_eda.mjs <js> <geometry.json>`）/ 3 实机 EDA 生成并保存 / 4 Gerber 解析 / 5 板厂 DFM。**没有 3~5 级证据不许说"能下单"**；沉金 20% 只是核算口径，不代表板厂当期优惠。
-11. **交付时必须说这两句**（照抄，别省略）：
+11. **交付时必须说这三句**（照抄，别省略）：
     - 双面板：「**图案在 PCB 双面时，需要在嘉立创EDA 的图层页面隐藏『顶层』与『其他』，然后全选 PCB，选择『镜像』，才能产出正常图案的双面 PCB。**」
     - 单面板：「背面是空白阻焊，没有图案。」
+    - 挂孔（每次都说）：「**挂饰孔需要你自己放：点击嘉立创EDA 上方导航菜单的『放置』→ 选择『焊盘』，放到你喜欢的位置作为挂饰孔。**」
+      焊盘属性里把层设为「多层」、金属化取消勾选（NPTH），孔径按挂绳粗细选（常见 1.5–2.5mm）。
+      板边会自动带圆角（默认 R3.18mm，可用 `--corner-radius` 调），不需要手工倒角。
 
 ## 不要做
 

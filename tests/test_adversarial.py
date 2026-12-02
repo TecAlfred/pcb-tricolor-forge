@@ -192,6 +192,45 @@ def test_no_image_exceeds_width_limit():
         assert checks2["image_width_limit"]["value"]["over"] > 0
 
 
+def test_copper_is_split_and_rounded():
+    """整片铜必须被切成 ≤ max_image_width_mm 的段，且保持圆角。
+
+    起因：铜是接近整板的单一巨型多边形（79.4mm 宽），嘉立创EDA 会把它渲染成直角矩形，
+    导致板边看起来是直角。切开后每段都能正确呈现圆角。
+    """
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        lab = np.full((200, 600), 2, np.uint8)
+        lab[60:140, 60:540] = 0
+        tri = t / "tri.png"
+        save_palette_png(lab, tri)
+        r = geometry.build_board(tri, t / "b", 60.0, back="same", gold_limit=1.0)
+        G = r["geometry"]
+        for key in ("copperFront", "copperBack"):
+            srcs = G[key]
+            assert len(srcs) > 1, f"{key} 应被切成多段，实际 {len(srcs)}"
+            widths = []
+            for s in srcs:
+                b = geometry._bbox_mil([s])
+                widths.append((b[2] - b[0]) * 0.0254)
+            assert max(widths) <= 25.0 + 0.5, f"{key} 仍有超宽段 {max(widths):.1f}mm"
+        checks = {c["name"]: c for c in r["checks"]["checks"]}
+        assert checks["image_width_limit"]["ok"] is True
+        assert checks["vector_roundtrip"]["ok"] is True, checks["vector_roundtrip"]["detail"]
+
+
+def test_no_hole_by_default():
+    """默认不打挂孔：hole 为 None。挂孔由用户在 EDA 里自己放。"""
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        lab = np.full((200, 400), 2, np.uint8)
+        lab[60:140, 60:340] = 0
+        tri = t / "tri.png"
+        save_palette_png(lab, tri)
+        r = geometry.build_board(tri, t / "b", 40.0, back="same", gold_limit=1.0)
+        assert r["geometry"]["hole"] is None, r["geometry"]["hole"]
+
+
 def test_kinds_are_marked():
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)

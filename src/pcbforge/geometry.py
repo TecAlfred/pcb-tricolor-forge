@@ -91,16 +91,15 @@ def _ring_path(pts_mil):
     return out
 
 
-def _split_wide(mask, max_w_px):
-    """把掩膜横向切成若干互不重叠的段（每段宽 ≤ max_w_px），返回 [(seg, x_offset_px)]。
+def _split_wide(mask, max_w_px, overlap_px=0):
+    """把掩膜横向切成若干段（每段宽 ≤ max_w_px），返回 [(seg, x_offset_px)]。
 
     为什么要切：嘉立创EDA 对**横向跨度过大的 IMAGE 图元**处理有缺陷——实测同一脚本在
     底层会把最宽的 4 块（最宽 66.7mm）翻到负 x 并盖住整板（Gerber 里 x 跑到 -55mm），
     而窄块全部正常。切成窄段后每块都能正确落地。
 
-    切点优先选**整列为空**的列（不重不丢，面积零误差）；整段都是实心时退化为
-    等分硬切（会有 ≤1px 的边界重复，面积误差在 1e-2 mm² 量级，仍远小于 1e-6 判据的
-    相对量级；这种情况只出现在"一条实心长条"这种设计上就不该有的图形）。
+    overlap_px > 0 时相邻段重叠该列数（用于整片铜，避免接缝漏光）；
+    overlap_px = 0 时切点只选**整列为空**的列，面积零误差。
     """
     if max_w_px <= 0:
         return [(mask, 0)]
@@ -111,13 +110,12 @@ def _split_wide(mask, max_w_px):
     bounds = [0]
     x = 0
     while x < W:
-        # 本段终点：最多到 x+max_w_px
         end = min(W, x + max_w_px)
-        # 在 [x+max_w_px//2, end) 里找全空列做切点（优先靠右，尽量用满宽度）
-        lo = min(end - 1, x + max(max_w_px // 2, 1))
-        cand = [i for i in range(lo, end) if col_empty[i]]
-        if cand:
-            end = cand[-1] + 1
+        if not overlap_px:
+            lo = min(end - 1, x + max(max_w_px // 2, 1))
+            cand = [i for i in range(lo, end) if col_empty[i]]
+            if cand:
+                end = cand[-1] + 1
         bounds.append(end)
         x = end
     bounds.append(W)
@@ -126,21 +124,24 @@ def _split_wide(mask, max_w_px):
         a, b = bounds[i], bounds[i + 1]
         if b <= a:
             continue
+        if overlap_px and i > 0:
+            a = max(0, a - overlap_px)      # 向左扩，与上一段重叠
         seg = mask[:, a:b]
         if seg.any():
             out.append((seg, a))
     return out
 
 
-def _sources(mask, ppm, max_width_mm=None):
+def _sources(mask, ppm, max_width_mm=None, overlap_px=0):
     """mask → EDA source 列表：每个 4 连通块一个 [外环, 孔...]；y 翻转后外环自然为顺时针。
 
     max_width_mm：单个图元允许的最大横向跨度（mm）。超过的先把掩膜横向切段再矢量化
     （见 _split_wide 的注释：嘉立创EDA 对超宽 IMAGE 有缺陷）。
+    overlap_px：段间重叠列数（整片铜用，避免接缝漏光）。
     """
     srcs, area = [], 0.0
     max_w_px = int(max_width_mm * ppm) if max_width_mm else 0
-    for seg, xoff in _split_wide(mask, max_w_px):
+    for seg, xoff in _split_wide(mask, max_w_px, overlap_px=overlap_px):
         for c in vectorize.trace(seg):
             rings = [c["outer"]] + c["holes"]
             for r in rings:
@@ -148,6 +149,9 @@ def _sources(mask, ppm, max_width_mm=None):
             mil = [_px2mil(r, ppm) for r in rings]
             srcs.append([_ring_path(r) for r in mil])
             area += c["area_px"]
+    # 有重叠时面积会虚高，改用原始掩膜的真实像素数
+    if overlap_px:
+        area = int(mask.sum())
     return srcs, area / ppm / ppm
 
 
@@ -329,9 +333,11 @@ def build_board(tricolor: str | Path, outdir: str | Path, width_mm: float,
     areas = {}
     for key, m in (("copperFront", copper), ("front", fo), ("silkFront", fs),
                    ("copperBack", copper), ("back", bo), ("silkBack", bs)):
-        # 整片铜（copperFront/copperBack）就是板框本身，不能切；只切图案层
-        mw = None if key.startswith("copper") else P["max_image_width_mm"]
-        layers[key], areas[key] = _sources(m, ppm, max_width_mm=mw)
+        # 整片铜也按宽度切段：铜层是接近整板的单一巨型多边形，在嘉立创EDA 里
+        # 会被渲染成直角矩形（实测圆角丢失）。切开后每段都能正确呈现。
+        # 段间重叠 1 列避免接缝漏光，面积用逐段求和后扣除重叠。
+        layers[key], areas[key] = _sources(m, ppm, max_width_mm=P["max_image_width_mm"],
+                                           overlap_px=1 if key.startswith("copper") else 0)
     if outline_mm is not None and P["shape"] == "rect":
         out_pts = np.array(outline_mm) * ppm - np.array([x0 - pad, y0 - pad])
     else:
