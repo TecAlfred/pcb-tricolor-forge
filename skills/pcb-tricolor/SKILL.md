@@ -4,7 +4,7 @@ description: 把一张彩色插画/票券/图案做成装饰 PCB 挂件或卡片
 license: AGPL-3.0-or-later
 compatibility: 需要 Python 3.10+ 与 `pip install pcb-tricolor-forge`（命令 pcbforge）；生图走火山方舟需 ARK_API_KEY；自动送 EDA 需嘉立创EDA专业版 + Run API Gateway 扩展 + 官方 easyeda-api-skill（https://github.com/easyeda/easyeda-api-skill，本项目只引用不打包，详见 references/eda-gateway.md）。
 metadata:
-  version: "2.1.2"
+  version: "2.1.3"
   workflow: "plan → generate → select → quantize → board → eda"
 ---
 
@@ -63,6 +63,11 @@ metadata:
     - 本地几何已按板轴预镜像（`back=same`），但 EDA 里底层图元的呈现仍需上面这步人工镜像才能正确。
     - `tools/verify_back_mirror.py --geometry work/board/geometry.json` 只校验"几何数据是否符合声明"，
       **不能替代** 3D 预览和上面的人工镜像步骤。
+   - **⚠ 板框类型必须改（交付必说）**：脚本建出来的板框折线，在嘉立创EDA 里的**类型是「线条」而不是「板框」**。
+     官方 API 没有设置这个类型的入口（`EPCB_PrimitiveType` 的 16 个值里没有 BoardOutline，polyline 也只有
+     `getState_*` 没有类型 setter），所以**只能由用户在界面上改**。
+     脚本已经把这条线**自动选中**，用户只需在右侧属性面板把**「类型」从「线条」改成「板框」**。
+     不改的话：EDA 不认它为板子外形，3D 预览和 Gerber 都会退回**直角矩形**。
    - **坐标必须落在第四象限**（x ≥ 0，y ≤ 0，因为导出时 y 取负）。背面镜像只能**绕板轴**（x→板宽−x），
      **绕原点镜像会让底层跑到二/三象限、并与正面错位**。`checks.json → quadrant_fourth` 会逐层核这条。
    - 完成后让用户：3D 预览翻面看背面方向 → 「导入更新」→ 阻焊/丝印颜色、沉金设好 → DRC → 保存 → 从 EDA 导出原生 Gerber。
@@ -72,7 +77,8 @@ metadata:
     - 单面板：「背面是空白阻焊，没有图案。」
     - 挂孔（每次都说）：「**挂饰孔需要你自己放：点击嘉立创EDA 上方导航菜单的『放置』→ 选择『焊盘』，放到你喜欢的位置作为挂饰孔。**」
       焊盘属性里把层设为「多层」、金属化取消勾选（NPTH），孔径按挂绳粗细选（常见 1.5–2.5mm）。
-      板边会自动带圆角（默认 R3.18mm，可用 `--corner-radius` 调），不需要手工倒角。
+    - 板框类型（**每次都说**）：「**板框那条线我已经帮你选中了，请在右侧属性面板把『类型』从「线条」改成「板框」——不改的话 EDA 不认它是板子外形，做出来还是直角矩形。**」
+      板边圆角（默认 R3.18mm）在圆角路径里，改完类型后 3D 预览就能看到。
 
 ## 不要做
 

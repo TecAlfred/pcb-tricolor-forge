@@ -68,7 +68,11 @@ if(total!==g.delivery.image_primitive_count_total)throw new Error('IMAGE 总数�
 step('creating',{total:total,created:0});
 const poly=eda.pcb_MathPolygon.createPolygon(g.outline);
 if(!poly)throw new Error('板框数据解析失败');
-if(!(await eda.pcb_PrimitivePolyline.create('',L.BOARD_OUTLINE,poly,4,false)))throw new Error('板框图元创建失败');
+const outlinePrim=await eda.pcb_PrimitivePolyline.create('',L.BOARD_OUTLINE,poly,4,false);
+if(!outlinePrim)throw new Error('板框图元创建失败');
+// API 只能建出『线条』类型的折线，无法把它设成『板框』类型（EPCB_PrimitiveType 无 BoardOutline，
+// polyline 也没有可写的类型属性）。必须由用户在属性面板改类型，否则 EDA 不认它为板子外形。
+ST.outlineId=(()=>{try{return outlinePrim.getState_PrimitiveId();}catch(_){return null;}})();
 if(g.hole){
   const d=g.hole.d_mm/0.0254;
   const pad=await eda.pcb_PrimitivePad.create(L.MULTI,'H1',g.hole.x_mil,g.hole.y_mil,0,['ELLIPSE',d,d],'',['ROUND',d],0,0,0,false,0);
@@ -93,13 +97,21 @@ for(const [layer,key] of layers){
 if(count!==total)throw new Error('实际创建数量异常：'+count+'/'+total);
 step('saving');
 const saved=await eda.pcb_Document.save();
+// 自动选中板框那条折线，方便用户直接在属性面板改『类型』
+try{
+  if(ST.outlineId && eda.pcb_SelectControl && eda.pcb_SelectControl.doSelectPrimitives){
+    await eda.pcb_SelectControl.doSelectPrimitives([ST.outlineId]);
+  }
+}catch(_){}
 try{await eda.pcb_Document.zoomToBoardOutline();}catch(_){}
 step('done',{saved:!!saved});
 """
 
 _MANUAL_FINISH = r"""
 eda.sys_Dialog.showInformationMessage('已创建 1 条板框'+(g.hole?' + 1 个 NPTH 挂孔':'')+' + '+count+' 个 IMAGE。'+
- '保存'+(saved?'成功':'未确认，请手动 Ctrl+S')+'。下一步：打开 3D 预览翻面检查背面方向；「导入更新」后把阻焊设为 '+g.process.mask+
+ '保存'+(saved?'成功':'未确认，请手动 Ctrl+S')+'。\n\n【必做】板框那条线已被自动选中：请在右侧属性面板把「类型」从『线条』改成『板框』，'+
+ '否则嘉立创EDA 不会把它当作板子外形（3D 预览和 Gerber 都会是直角矩形）。'+
+ '\n\n下一步：打开 3D 预览翻面检查背面方向；「导入更新」后把阻焊设为 '+g.process.mask+
  '、丝印设为 '+g.process.silk+'、表面处理设为沉金，再跑 DRC。',g.name,'知道了');
 """
 

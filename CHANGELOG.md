@@ -2,6 +2,20 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.1.3] — 2026-12-02
+
+### 修复
+- **板框在 EDA 里类型是「线条」而不是「板框」，导致板子外形退回直角矩形**。这是板边看起来是直角的真正原因。
+  核实过官方 API：`EPCB_PrimitiveType` 的 16 个值里没有 `BoardOutline`，`PCB_PrimitivePolyline` 只有
+  `getState_*`（7 个 getter）没有类型 setter，`PCB_Document` 也没有相关方法——**API 无法设置这个类型**。
+  官方 `PCB_PrimitiveLine.md` 只说明「板框层须用 Polyline 绘制」。
+- 脚本改为：创建板框后记录 `outlineId`，结束前用 `pcb_SelectControl.doSelectPrimitives([outlineId])`
+  **自动选中板框**，并弹窗提示用户在属性面板把「类型」从『线条』改成『板框』。
+
+### 文档
+- SKILL 第 8 步与第 11 步、README 均写明这是**交付必说**的一步：
+  「板框那条线已帮你选中，请在右侧属性面板把『类型』从「线条」改成「板框」，否则 EDA 不认它是板子外形。」
+
 ## [2.1.2] — 2026-12-02
 
 ### 变更

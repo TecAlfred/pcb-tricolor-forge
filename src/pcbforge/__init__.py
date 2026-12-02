@@ -2,4 +2,4 @@
 
 核心只依赖 numpy + Pillow。可选：websockets（EDA 桥）、mcp（MCP 服务）、playwright（实验性浏览器模式）。
 """
-__version__ = "2.1.2"
+__version__ = "2.1.3"
